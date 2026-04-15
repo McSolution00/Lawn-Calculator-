@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lawn Pro Ultimate</title>
+    <style>
+        body { font-family: -apple-system, sans-serif; background: #f0f2f5; padding: 15px; color: #333; margin-bottom: 50px; }
+        h2 { text-align: center; color: #2e7d32; margin-bottom: 20px; }
+        .container { background: white; padding: 15px; border-radius: 12px; margin-bottom: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.08); }
+        label { font-weight: bold; display: block; margin-bottom: 4px; font-size: 13px; color: #555; }
+        input, select { width: 100%; padding: 10px; margin-bottom: 12px; font-size: 16px; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        
+        button { width: 100%; padding: 15px; font-size: 17px; font-weight: bold; color: white; border: none; border-radius: 8px; cursor: pointer; margin-bottom: 10px; -webkit-appearance: none; }
+        .calc-btn { background: #2e7d32; }
+        .service-btn { background: #1976d2; padding: 10px; font-size: 14px; }
+        .share-btn { background: #fb8c00; font-size: 16px; }
+        .save-btn { background: #546e7a; font-size: 16px; }
+        .clear-btn { background: #b71c1c; font-size: 14px; }
+        .weather-btn { background: #0097a7; font-size: 14px; margin-top: 5px; }
+
+        .result { background: #e8f5e9; padding: 18px; border-radius: 12px; border: 2px solid #2e7d32; margin-bottom: 20px; line-height: 1.5; }
+        .history-item { background: white; padding: 10px; border-radius: 8px; border-left: 5px solid #1976d2; margin-bottom: 10px; font-size: 14px; }
+        .profit-box { background: #fff; padding: 10px; border-radius: 8px; margin-top: 10px; border-left: 4px solid #2e7d32; }
+
+        @media print {
+            .container, button, #historySection, #langLabel, select, .weather-btn { display: none !important; }
+            body { background: white; }
+            .result { border: 1px solid #000; width: 100%; display: block !important; }
+            .profit-box { display: none; }
+        }
+    </style>
+</head>
+<body>
+
+<h2 id="title">Lawn Pro Ultimate</h2>
+
+<div class="container">
+    <div class="grid">
+        <div>
+            <label id="langLabel">Language</label>
+            <select onchange="setLang(this.value)">
+                <option value="en">English</option>
+                <option value="fr">Français</option>
+            </select>
+        </div>
+        <div>
+            <label>Weather</label>
+            <button class="weather-btn" onclick="checkWeather()">Check Rain</button>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+    <label id="lCust">Customer Name / Address</label>
+    <input id="customer" type="text" placeholder="John Doe - 123 Street">
+    <h3 id="quickTitle" style="margin-top:0">Quick Services</h3>
+    <div class="grid">
+        <button class="service-btn" onclick="setService('topdress')" id="btnTop">Topdress & Seed</button>
+        <button class="service-btn" onclick="setService('aeration')" id="btnAer">Aeration Only</button>
+    </div>
+    <button class="service-btn" onclick="setService('dethatch')" id="btnDet">Dethatching</button>
+</div>
+
+<div class="container">
+    <label id="l1">Lawn Size (sq ft)</label>
+    <input id="size" type="number" value="3000">
+    <div class="grid">
+        <div><label id="l2">Soil Depth (in)</label><input id="depth" type="number" step="0.1" value="0.5"></div>
+        <div><label id="l3">Soil $/Yard</label><input id="soilCost" type="number" value="50"></div>
+    </div>
+    <div class="grid">
+        <div><label id="l6">Markup (%)</label><input id="markup" type="number" step="0.01" value="0.35"></div>
+        <div><label id="l7">Crew $/Hour</label><input id="rate" type="number" value="90"></div>
+    </div>
+    <div class="grid">
+        <div><label id="l8">Total Hours</label><input id="hours" type="number" step="0.5" value="6"></div>
+        <div><label id="l10">Disposal Fee $</label><input id="disposal" type="number" value="0"></div>
+    </div>
+</div>
+
+<button onclick="calculate()" id="btnCalc" class="calc-btn">Calculate Quote</button>
+
+<div class="result" id="output" style="display:none;"></div>
+
+<div class="grid" id="actionButtons" style="display:none;">
+    <button id="btnSave" class="save-btn" onclick="saveQuote()">Save</button>
+    <button id="btnShare" class="share-btn" onclick="shareQuote()">Send to Client</button>
+</div>
+
+<div id="historySection">
+    <hr>
+    <h3 id="histTitle">History</h3>
+    <input type="text" id="histSearch" placeholder="Search customer..." onkeyup="renderHistory()" style="margin-bottom:10px">
+    <div id="historyList"></div>
+    <button id="btnClear" class="clear-btn" onclick="clearHistory()">Clear All</button>
+</div>
+
+<script>
+let currentLang = "en";
+let lastCalculated = null;
+
+const t = {
+    en: {
+        title: "Lawn Pro Ultimate", quickTitle: "Quick Services", btnTop: "Topdress & Seed", btnAer: "Aeration Only", btnDet: "Dethatching",
+        lCust: "Customer Name / Address", l1: "Lawn Size (sq ft)", l2: "Soil Depth (in)", l3: "Soil $/Yard", l6: "Markup (%)", l7: "Crew $/Hour", l8: "Total Hours", l10: "Disposal Fee $",
+        btnCalc: "Calculate Quote", btnSave: "Save", btnShare: "Send to Client", histTitle: "History", btnClear: "Clear History",
+        resSoil: "Soil Needed (+15%):", resSub: "Subtotal:", resTax: "Taxes (14.975%):", resTotal: "Total w/ Tax:", resFinal: "Final Price:", resProfit: "Est. Net Profit:"
+    },
+    fr: {
+        title: "Lawn Pro Ultime", quickTitle: "Services Rapides", btnTop: "Terreautage & Semis", btnAer: "Aération", btnDet: "Déchaumage",
+        lCust: "Nom du Client / Adresse", l1: "Taille (pi²)", l2: "Prof. (po)", l3: "$ / Verge Terre", l6: "Marge (%)", l7: "Taux ($/hr)", l8: "Heures", l10: "Frais Disposition $",
+        btnCalc: "Calculer", btnSave: "Sauver", btnShare: "Envoyer", histTitle: "Historique", btnClear: "Effacer",
+        resSoil: "Terre requise (+15%):", resSub: "Sous-total:", resTax: "Taxes (14.975%):", resTotal: "Total avec Taxes:", resFinal: "Prix Final:", resProfit: "Profit Net Estimé:"
+    }
+};
+
+function setLang(lang) {
+    currentLang = lang;
+    for (let key in t[lang]) {
+        let el = document.getElementById(key);
+        if (el) el.innerText = t[lang][key];
+    }
+}
+
+function setService(type) {
+    if (type === 'topdress') {
+        document.getElementById("depth").value = 0.5; document.getElementById("hours").value = 6;
+        document.getElementById("disposal").value = 0;
+    } else if (type === 'aeration') {
+        document.getElementById("depth").value = 0; document.getElementById("hours").value = 1.5;
+        document.getElementById("disposal").value = 0;
+    } else if (type === 'dethatch') {
+        document.getElementById("depth").value = 0; document.getElementById("hours").value = 3;
+        document.getElementById("disposal").value = 40;
+    }
+}
+
+function checkWeather() {
+    window.open('https://theweathernetwork.com', '_blank');
+}
+
+function calculate() {
+    const cust = document.getElementById("customer").value || "Customer";
+    const vals = {
+        size: parseFloat(document.getElementById("size").value) || 0,
+        depth: parseFloat(document.getElementById("depth").value) || 0,
+        soilCost: parseFloat(document.getElementById("soilCost").value) || 0,
+        markup: parseFloat(document.getElementById("markup").value) || 0,
+        rate: parseFloat(document.getElementById("rate").value) || 0,
+        hours: parseFloat(document.getElementById("hours").value) || 0,
+        disposal: parseFloat(document.getElementById("disposal").value) || 0
+    };
+
+    let soilYards = ((vals.size * (vals.depth / 12)) / 27) * 1.15;
+    let materialCost = (soilYards * vals.soilCost);
+    let subtotal = (materialCost * (1 + vals.markup)) + (vals.rate * vals.hours) + vals.disposal;
+    let tax = subtotal * 0.14975;
+    let totalTax = subtotal + tax;
+    let final = Math.round(totalTax / 25) * 25;
+    let profit = subtotal - materialCost - (vals.hours * 25);
+
+    lastCalculated = { date: new Date().toLocaleDateString(), customer: cust, final: final, profit: profit };
+
+    const txt = t[currentLang];
+    const out = document.getElementById("output");
+    out.style.display = "block";
+    document.getElementById("actionButtons").style.display = "grid";
+    
+    out.innerHTML = `
+        <strong>${cust.toUpperCase()}</strong><br>
+        Date: ${lastCalculated.date}<br><br>
+        ${txt.resSoil} <strong>${soilYards.toFixed(2)} yd³</strong><br>
+        ${txt.resSub} $${subtotal.toFixed(2)}<br>
+        ${txt.resTax} $${tax.toFixed(2)}<hr>
+        <span style="font-size:1.4em; color:#2e7d32;">${txt.resFinal} <strong>$${final}</strong></span>
+        <div class="profit-box">${txt.resProfit} <strong>$${profit.toFixed(2)}</strong></div>
+    `;
+    window.scrollTo(0, document.body.scrollHeight);
+}
+
+function shareQuote() {
+    if (!lastCalculated) return;
+    const msg = `Hi ${lastCalculated.customer}, here is your lawn quote: $${lastCalculated.final} (Taxes incl). Valid for 30 days.`;
+    if (navigator.share) {
+        navigator.share({ title: 'Quote', text: msg }).catch(console.error);
+    } else {
+        window.location.href = `sms:?&body=${encodeURIComponent(msg)}`;
+    }
+}
+
+function saveQuote() {
+    if (!lastCalculated) return;
+    let history = JSON.parse(localStorage.getItem("lawnHistory") || "[]");
+    history.unshift(lastCalculated);
+    localStorage.setItem("lawnHistory", JSON.stringify(history.slice(0, 50)));
+    renderHistory();
+    alert("Saved!");
+}
+
+function renderHistory() {
+    let history = JSON.parse(localStorage.getItem("lawnHistory") || "[]");
+    let filter = document.getElementById("histSearch").value.toLowerCase();
+    let container = document.getElementById("historyList");
+    container.innerHTML = "";
+    history.filter(i => i.customer.toLowerCase().includes(filter)).forEach(item => {
+        let div = document.createElement("div");
+        div.className = "history-item";
+        div.innerHTML = `<strong>${item.customer}</strong> (${item.date})<br>Price: $${item.final} | Profit: $${item.profit.toFixed(2)}`;
+        container.appendChild(div);
+    });
+}
+
+function clearHistory() {
+    if (confirm("Clear?")) { localStorage.removeItem("lawnHistory"); renderHistory(); }
+}
+renderHistory();
+</script>
+</body>
+</html>
+i
+ini
